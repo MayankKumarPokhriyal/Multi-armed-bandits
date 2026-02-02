@@ -13,12 +13,14 @@ class TestGreedy:
         assert all(c == 0 for c in alg.counts)
     
     def test_select_arm_no_data(self):
-        alg = Greedy(3, seed=42)
+        rng = np.random.default_rng(42)
+        alg = Greedy(3, rng=rng)
         arm = alg.select_arm()
         assert 0 <= arm < 3
     
     def test_greedy_selection(self):
-        alg = Greedy(3, seed=42)
+        rng = np.random.default_rng(42)
+        alg = Greedy(3, rng=rng)
         # Pull arm 0 multiple times with high reward
         for _ in range(10):
             alg.update(0, 1.0)
@@ -53,7 +55,8 @@ class TestEpsilonGreedy:
     
     def test_exploration_exploitation(self):
         # With epsilon=0, should always exploit
-        alg = EpsilonGreedy(3, epsilon=0.0, seed=42)
+        rng = np.random.default_rng(42)
+        alg = EpsilonGreedy(3, epsilon=0.0, rng=rng)
         alg.update(0, 1.0)
         alg.update(1, 0.0)
         
@@ -76,7 +79,8 @@ class TestUCB1:
         assert alg.num_arms == 5
     
     def test_initial_pulls(self):
-        alg = UCB1(3, seed=42)
+        rng = np.random.default_rng(42)
+        alg = UCB1(3, rng=rng)
         # First 3 pulls should be each arm once
         arms = []
         for _ in range(3):
@@ -86,7 +90,8 @@ class TestUCB1:
         assert set(arms) == {0, 1, 2}
     
     def test_ucb_selection(self):
-        alg = UCB1(3, seed=42)
+        rng = np.random.default_rng(42)
+        alg = UCB1(3, rng=rng)
         # Initialize all arms with equal pulls and low means
         for i in range(3):
             alg.update(i, 0.1)
@@ -130,7 +135,8 @@ class TestThompsonSampling:
         assert alg.failures[0] == 1
     
     def test_selection(self):
-        alg = ThompsonSampling(3, seed=42)
+        rng = np.random.default_rng(42)
+        alg = ThompsonSampling(3, rng=rng)
         # All arms should be selectable initially
         arm = alg.select_arm()
         assert 0 <= arm < 3

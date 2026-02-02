@@ -5,16 +5,16 @@ import numpy as np
 class Greedy(BanditAlgorithm):
     """Greedy algorithm: always selects the arm with the highest empirical mean."""
     
-    def __init__(self, num_arms: int, seed: int = None):
+    def __init__(self, num_arms: int, rng: np.random.Generator = None):
         """
         Initialize the Greedy algorithm.
         
         Args:
             num_arms: Number of arms in the bandit problem
-            seed: Random seed for tie-breaking (optional)
+            rng: Shared numpy RNG for tie-breaking
         """
         super().__init__(num_arms)
-        self.rng = np.random.RandomState(seed)
+        self.rng = rng or np.random.default_rng()
     
     def select_arm(self) -> int:
         """
@@ -27,7 +27,7 @@ class Greedy(BanditAlgorithm):
         """
         if self.total_pulls == 0:
             # No data yet, select randomly
-            return self.rng.randint(0, self.num_arms)
+            return int(self.rng.integers(0, self.num_arms))
         
         # Find maximum mean
         max_mean = max(self.means)
@@ -36,7 +36,7 @@ class Greedy(BanditAlgorithm):
         best_arms = [i for i in range(self.num_arms) if self.means[i] == max_mean]
         
         # If tie, select randomly
-        return self.rng.choice(best_arms)
+        return int(self.rng.choice(best_arms))
     
     def get_name(self) -> str:
         """Get the name of the algorithm."""

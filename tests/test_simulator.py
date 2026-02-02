@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 from core.environment import BanditEnvironment
 from core.simulator import Simulator
 from core.metrics import MetricsTracker
@@ -57,8 +58,9 @@ class TestSimulator:
             Simulator(env, [alg])
     
     def test_run(self):
-        env = BanditEnvironment(3, reward_probs=[0.1, 0.5, 0.9], seed=42)
-        algs = [Greedy(3, seed=42), EpsilonGreedy(3, epsilon=0.1, seed=42)]
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(3, reward_probs=[0.1, 0.5, 0.9], rng=rng)
+        algs = [Greedy(3, rng=rng), EpsilonGreedy(3, epsilon=0.1, rng=rng)]
         sim = Simulator(env, algs, seed=42)
         
         results = sim.run(10)
@@ -71,8 +73,9 @@ class TestSimulator:
         assert len(results['cumulative_regrets']['Greedy']) == 10
     
     def test_run_step(self):
-        env = BanditEnvironment(3, reward_probs=[0.1, 0.5, 0.9], seed=42)
-        algs = [Greedy(3, seed=42)]
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(3, reward_probs=[0.1, 0.5, 0.9], rng=rng)
+        algs = [Greedy(3, rng=rng)]
         sim = Simulator(env, algs, seed=42)
         
         step_result = sim.run_step()
@@ -82,8 +85,9 @@ class TestSimulator:
         assert step_result['current_round'] == 1
     
     def test_reset(self):
-        env = BanditEnvironment(3, seed=42)
-        algs = [Greedy(3, seed=42)]
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(3, rng=rng)
+        algs = [Greedy(3, rng=rng)]
         sim = Simulator(env, algs, seed=42)
         
         sim.run(5)
@@ -93,8 +97,9 @@ class TestSimulator:
         assert all(alg.total_pulls == 0 for alg in sim.algorithms)
     
     def test_get_state(self):
-        env = BanditEnvironment(3, seed=42)
-        algs = [Greedy(3, seed=42)]
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(3, rng=rng)
+        algs = [Greedy(3, rng=rng)]
         sim = Simulator(env, algs, seed=42)
         
         sim.run(5)

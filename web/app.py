@@ -10,7 +10,6 @@ from core.environment import BanditEnvironment
 from core.simulator import Simulator
 from core.metrics import MetricsTracker
 from algorithms import Greedy, EpsilonGreedy, UCB1, ThompsonSampling
-from utils.plotting import plot_cumulative_reward, plot_cumulative_regret, plot_arm_selections
 
 app = Flask(__name__)
 
@@ -27,21 +26,70 @@ simulator_state = {
 
 def create_simulator(num_arms, epsilon, seed=None):
     """Create a new simulator with the specified parameters."""
+    # Create shared RNG for full session determinism
+    rng = np.random.default_rng(seed)
     # Create environment with random reward probabilities
-    env = BanditEnvironment(num_arms, seed=seed)
+    env = BanditEnvironment(num_arms, rng=rng)
     
     # Create algorithms
     algorithms = [
-        Greedy(num_arms, seed=seed),
-        EpsilonGreedy(num_arms, epsilon=epsilon, seed=seed),
-        UCB1(num_arms, seed=seed),
-        ThompsonSampling(num_arms, seed=seed)
+        Greedy(num_arms, rng=rng),
+        EpsilonGreedy(num_arms, epsilon=epsilon, rng=rng),
+        UCB1(num_arms, rng=rng),
+        ThompsonSampling(num_arms, rng=rng)
     ]
     
     # Create simulator
     sim = Simulator(env, algorithms, seed=seed)
     
     return sim, env
+
+
+def parse_int(value, default):
+    """Parse int values safely."""
+    if value is None:
+        return default
+    return int(value)
+
+
+def parse_float(value, default):
+    """Parse float values safely."""
+    if value is None:
+        return default
+    return float(value)
+
+
+def best_arm_estimates_for_algorithms(algorithms):
+    """Return JSON-safe best arm estimates for algorithms."""
+    best_arm_estimates = {}
+    for alg in algorithms:
+        means = alg.get_arm_means()
+        counts = alg.get_arm_counts()
+        if any(c > 0 for c in counts):
+            best_arm_estimates[alg.get_name()] = int(np.argmax(means))
+        else:
+            best_arm_estimates[alg.get_name()] = None
+    return best_arm_estimates
+
+
+def best_arm_estimate_for_user(user_metrics, num_arms):
+    """Return JSON-safe best arm estimate for user."""
+    user_means_dict = user_metrics.get_arm_means()
+    user_means = user_means_dict.get('User', [0.0] * num_arms)
+    user_counts = user_metrics.get_arm_counts().get('User', [0] * num_arms)
+    if any(c > 0 for c in user_counts):
+        return int(np.argmax(user_means))
+    return None
+
+
+def sanitize_simulation_results(results):
+    """Remove hidden/internal fields from simulation results."""
+    return {
+        'cumulative_rewards': results['cumulative_rewards'],
+        'cumulative_regrets': results['cumulative_regrets'],
+        'arm_counts': results['arm_counts'],
+        'num_rounds': results['num_rounds']
+    }
 
 
 @app.route('/')
@@ -54,45 +102,25 @@ def index():
 def simulate():
     """Run a full simulation with given parameters."""
     data = request.json
-    num_arms = int(data.get('num_arms', 5))
-    epsilon = float(data.get('epsilon', 0.1))
-    num_rounds = int(data.get('num_rounds', 100))
+    num_arms = parse_int(data.get('num_arms'), 5)
+    epsilon = parse_float(data.get('epsilon'), 0.1)
+    num_rounds = parse_int(data.get('num_rounds'), 100)
     seed = data.get('seed', None)
-    
-    if seed is not None:
-        seed = int(seed)
+    seed = parse_int(seed, None)
     
     # Create simulator
     sim, env = create_simulator(num_arms, epsilon, seed)
     
     # Run simulation
     results = sim.run(num_rounds)
-    
-    # Get best arm estimates
-    best_arm_estimates = {}
-    for alg in sim.algorithms:
-        means = alg.get_arm_means()
-        counts = alg.get_arm_counts()
-        if any(c > 0 for c in counts):
-            best_arm_estimates[alg.get_name()] = int(np.argmax(means))
-        else:
-            best_arm_estimates[alg.get_name()] = None
-    
-    # Generate plots
-    reward_plot = plot_cumulative_reward(results['cumulative_rewards'])
-    regret_plot = plot_cumulative_regret(results['cumulative_regrets'])
-    arm_plot = plot_arm_selections(results['arm_counts'], num_arms)
-    
+
+    best_arm_estimates = best_arm_estimates_for_algorithms(sim.algorithms)
+
     return jsonify({
         'success': True,
         'results': {
-            **results,
+            **sanitize_simulation_results(results),
             'best_arm_estimates': best_arm_estimates
-        },
-        'plots': {
-            'reward': reward_plot,
-            'regret': regret_plot,
-            'arm_selections': arm_plot
         }
     })
 
@@ -101,16 +129,14 @@ def simulate():
 def reset():
     """Reset the interactive simulation."""
     data = request.json
-    num_arms = int(data.get('num_arms', 5))
-    epsilon = float(data.get('epsilon', 0.1))
+    num_arms = parse_int(data.get('num_arms'), 5)
+    epsilon = parse_float(data.get('epsilon'), 0.1)
     seed = data.get('seed', None)
-    
-    if seed is not None:
-        seed = int(seed)
-    else:
+    seed = parse_int(seed, None)
+    if seed is None:
         seed = np.random.randint(0, 2**31)
     
-    # Create new simulator
+    # Create new simulator (seed applied once per session)
     sim, env = create_simulator(num_arms, epsilon, seed)
     
     # Create user metrics tracker
@@ -176,31 +202,9 @@ def step():
     all_arm_counts = algo_results['arm_counts'].copy()
     all_arm_counts['User'] = user_metrics.get_arm_counts()['User']
     
-    # Get best arm estimates for each algorithm
-    best_arm_estimates = {}
-    for alg in sim.algorithms:
-        means = alg.get_arm_means()
-        counts = alg.get_arm_counts()
-        if any(c > 0 for c in counts):
-            # Find arm with highest mean (best estimate)
-            best_arm = np.argmax(means)
-            best_arm_estimates[alg.get_name()] = int(best_arm)
-        else:
-            best_arm_estimates[alg.get_name()] = None
-    
-    # User's best arm estimate
-    user_means_dict = user_metrics.get_arm_means()
-    user_means = user_means_dict.get('User', [0.0] * simulator_state['num_arms'])
-    user_counts = all_arm_counts['User']
-    if any(c > 0 for c in user_counts):
-        best_arm_estimates['User'] = int(np.argmax(user_means))
-    else:
-        best_arm_estimates['User'] = None
-    
-    # Generate plots
-    reward_plot = plot_cumulative_reward(all_cumulative_rewards)
-    regret_plot = plot_cumulative_regret(all_cumulative_regrets)
-    arm_plot = plot_arm_selections(all_arm_counts, simulator_state['num_arms'])
+    # Get best arm estimates
+    best_arm_estimates = best_arm_estimates_for_algorithms(sim.algorithms)
+    best_arm_estimates['User'] = best_arm_estimate_for_user(user_metrics, simulator_state['num_arms'])
     
     return jsonify({
         'success': True,
@@ -211,12 +215,7 @@ def step():
         'cumulative_regrets': all_cumulative_regrets,
         'arm_counts': all_arm_counts,
         'best_arm_estimates': best_arm_estimates,
-        'current_round': algo_results['current_round'],
-        'plots': {
-            'reward': reward_plot,
-            'regret': regret_plot,
-            'arm_selections': arm_plot
-        }
+        'current_round': algo_results['current_round']
     })
 
 
@@ -243,23 +242,8 @@ def status():
     all_arm_counts = algo_state['arm_counts'].copy()
     all_arm_counts['User'] = user_metrics.get_arm_counts()['User']
     
-    # Get best arm estimates
-    best_arm_estimates = {}
-    for alg in sim.algorithms:
-        means = alg.get_arm_means()
-        counts = alg.get_arm_counts()
-        if any(c > 0 for c in counts):
-            best_arm_estimates[alg.get_name()] = int(np.argmax(means))
-        else:
-            best_arm_estimates[alg.get_name()] = None
-    
-    user_means_dict = user_metrics.get_arm_means()
-    user_means = user_means_dict.get('User', [0.0] * simulator_state['num_arms'])
-    user_counts = all_arm_counts['User']
-    if any(c > 0 for c in user_counts):
-        best_arm_estimates['User'] = int(np.argmax(user_means))
-    else:
-        best_arm_estimates['User'] = None
+    best_arm_estimates = best_arm_estimates_for_algorithms(sim.algorithms)
+    best_arm_estimates['User'] = best_arm_estimate_for_user(user_metrics, simulator_state['num_arms'])
     
     return jsonify({
         'success': True,

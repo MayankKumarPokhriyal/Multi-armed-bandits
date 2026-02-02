@@ -85,7 +85,7 @@ def plot_arm_selections(arm_counts: Dict[str, List[int]], num_arms: int, title: 
     """
     fig = go.Figure()
     
-    arm_labels = [f"Arm {i}" for i in range(num_arms)]
+    arm_labels = [f"Arm {i + 1}" for i in range(num_arms)]
     
     for name, counts in arm_counts.items():
         total_pulls = sum(counts)
@@ -156,7 +156,7 @@ def plot_comparison(cumulative_rewards: Dict[str, List[float]],
     if arm_counts:
         first_alg = list(arm_counts.keys())[0]
         counts = arm_counts[first_alg]
-        arm_labels = [f"Arm {i}" for i in range(num_arms)]
+        arm_labels = [f"Arm {i + 1}" for i in range(num_arms)]
         fig.add_trace(
             go.Bar(x=arm_labels, y=counts, name=f"{first_alg} - Pulls", showlegend=False),
             row=2, col=2

@@ -25,11 +25,11 @@ let state = {
     isInitialized: false,
     currentRound: 0,
     isSimulating: false,
-    autoPlayInterval: null,
     isRequestInFlight: false,
     currentMode: 'reward', // 'reward' or 'regret'
     numArms: 5,
     maxRounds: 100,
+    lastStepArms: {},
     data: {
         cumulative_rewards: {},
         cumulative_regrets: {},
@@ -80,6 +80,19 @@ function setupEventListeners() {
         const numArms = parseInt(e.target.value);
         createArmButtons(numArms);
     });
+}
+
+function getAgentOrder(agentKeys) {
+    const preferredOrder = [
+        'User',
+        'Greedy',
+        'Epsilon-Greedy (ε=0.1)',
+        'UCB1',
+        'Thompson Sampling'
+    ];
+    const ordered = preferredOrder.filter(name => agentKeys.includes(name));
+    const remaining = agentKeys.filter(name => !ordered.includes(name)).sort();
+    return ordered.concat(remaining);
 }
 
 // Create arm buttons
@@ -271,13 +284,18 @@ function updateState(data) {
     state.data.cumulative_rewards = data.cumulative_rewards || {};
     state.data.cumulative_regrets = data.cumulative_regrets || {};
     state.data.arm_counts = data.arm_counts || {};
-    
-    // Use backend-provided best arm estimates if available, otherwise calculate
-    if (data.best_arm_estimates) {
-        state.data.best_arm_estimates = data.best_arm_estimates;
-    } else {
-        calculateBestArmEstimates();
+    state.lastStepArms = {};
+    if (data.algorithms) {
+        Object.keys(data.algorithms).forEach(name => {
+            const arm = data.algorithms[name]?.arm;
+            state.lastStepArms[name] = arm !== undefined && arm !== null ? arm : null;
+        });
     }
+    if (data.user_arm !== undefined) {
+        state.lastStepArms['User'] = data.user_arm !== null ? data.user_arm : null;
+    }
+    
+    state.data.best_arm_estimates = resolveBestArmEstimates(data.best_arm_estimates);
     
     // Update user stats
     const userRewards = state.data.cumulative_rewards['User'] || [];
@@ -288,23 +306,24 @@ function updateState(data) {
     state.totalReward = totalReward;
 }
 
-// Calculate best arm estimates from data (fallback if backend doesn't provide)
-function calculateBestArmEstimates() {
-    const estimates = {};
-    
-    // For each agent, find arm with most pulls (simple heuristic)
-    Object.keys(state.data.arm_counts).forEach(agent => {
-        const counts = state.data.arm_counts[agent] || [];
-        
-        if (sum(counts) > 0) {
-            // Use arm with most pulls as best estimate
-            estimates[agent] = counts.indexOf(Math.max(...counts));
-        } else {
-            estimates[agent] = null;
-        }
-    });
-    
-    state.data.best_arm_estimates = estimates;
+function resolveBestArmEstimates(apiEstimates) {
+    const estimates = apiEstimates && Object.keys(apiEstimates).length > 0
+        ? { ...apiEstimates }
+        : {};
+
+    // Fallback: compute from arm counts if API doesn't provide
+    if (Object.keys(estimates).length === 0) {
+        Object.keys(state.data.arm_counts).forEach(agent => {
+            const counts = state.data.arm_counts[agent] || [];
+            if (sum(counts) > 0) {
+                estimates[agent] = counts.indexOf(Math.max(...counts));
+            } else {
+                estimates[agent] = null;
+            }
+        });
+    }
+
+    return estimates;
 }
 
 function sum(arr) {
@@ -336,7 +355,7 @@ function updateUnifiedPlot() {
         : state.data.cumulative_regrets;
     
     const traces = [];
-    const agentNames = Object.keys(data);
+    const agentNames = getAgentOrder(Object.keys(data));
     
     agentNames.forEach(agent => {
         const values = data[agent] || [];
@@ -381,17 +400,18 @@ function updateUnifiedPlot() {
             bordercolor: '#2d3552',
             borderwidth: 1
         },
-        margin: { l: 60, r: 20, t: 20, b: 50 },
-        hovermode: 'x unified'
+        margin: { l: 50, r: 20, t: 20, b: 40 },
+        hovermode: 'x unified',
+        autosize: true
     };
     
-    Plotly.react(elements.unifiedPlot, traces, layout, { responsive: true });
+    Plotly.react(elements.unifiedPlot, traces, layout, { responsive: true, displayModeBar: false });
 }
 
 // Update arm frequency plot
 function updateArmFreqPlot() {
     const traces = [];
-    const agentNames = Object.keys(state.data.arm_counts);
+    const agentNames = getAgentOrder(Object.keys(state.data.arm_counts));
     
     agentNames.forEach(agent => {
         const counts = state.data.arm_counts[agent] || [];
@@ -411,7 +431,7 @@ function updateArmFreqPlot() {
                     opacity: 0.7
                 },
                 text: counts.map(c => c.toString()),
-                textposition: 'outside',
+                textposition: 'auto',
                 hovertemplate: `<b>%{fullData.name}</b><br>` +
                               `Arm: %{x}<br>` +
                               `Frequency: %{y:.2%}<br>` +
@@ -441,17 +461,23 @@ function updateArmFreqPlot() {
             bordercolor: '#2d3552',
             borderwidth: 1
         },
-        margin: { l: 60, r: 20, t: 20, b: 50 },
-        barmode: 'group'
+        margin: { l: 50, r: 20, t: 20, b: 40 },
+        barmode: 'group',
+        autosize: true
     };
     
-    Plotly.react(elements.armFreqPlot, traces, layout, { responsive: true });
+    Plotly.react(elements.armFreqPlot, traces, layout, { responsive: true, displayModeBar: false });
 }
 
 // Update best arm panel
 function updateBestArmPanel() {
-    const estimates = state.data.best_arm_estimates || {};
-    const agentNames = Object.keys(estimates);
+    const bestEstimates = resolveBestArmEstimates(state.data.best_arm_estimates);
+    const agentNames = getAgentOrder(Object.keys(bestEstimates)).sort((a, b) => {
+        const scoreA = getAgentScore(a);
+        const scoreB = getAgentScore(b);
+        if (scoreA === scoreB) return 0;
+        return scoreB - scoreA;
+    });
     
     if (agentNames.length === 0) {
         elements.bestArmPanel.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 20px;">No data yet. Start playing!</p>';
@@ -459,32 +485,28 @@ function updateBestArmPanel() {
     }
     
     elements.bestArmPanel.innerHTML = agentNames.map(agent => {
-        const arm = estimates[agent];
+        const bestArm = bestEstimates[agent];
+        const lastArm = state.lastStepArms[agent];
         const displayName = AGENT_DISPLAY_NAMES[agent] || agent;
+        const score = getAgentScore(agent);
+        const displayArm = lastArm !== undefined && lastArm !== null ? lastArm : bestArm;
         
         return `
             <div class="agent-best-arm">
                 <span class="agent-name">${displayName}</span>
-                <span class="agent-arm ${arm === null ? 'unknown' : ''}">
-                    ${arm !== null ? `Arm ${arm + 1}` : '?'}
+                <span class="agent-score">${score.toFixed(2)}</span>
+                <span class="agent-arm ${displayArm === null || displayArm === undefined ? 'unknown' : ''}">
+                    ${displayArm !== null && displayArm !== undefined ? `Arm ${displayArm + 1}` : '?'}
                 </span>
             </div>
         `;
     }).join('');
 }
 
-// Show simulation summary
-function showSimulationSummary(results) {
-    let summary = '🎉 Simulation Complete!\n\n';
-    const rewards = results.cumulative_rewards;
-    
-    Object.keys(rewards).forEach(agent => {
-        const finalReward = rewards[agent][rewards[agent].length - 1];
-        const displayName = AGENT_DISPLAY_NAMES[agent] || agent;
-        summary += `${displayName}: ${finalReward.toFixed(2)}\n`;
-    });
-    
-    alert(summary);
+function getAgentScore(agent) {
+    const rewards = state.data.cumulative_rewards[agent];
+    if (!rewards || rewards.length === 0) return 0;
+    return rewards[rewards.length - 1];
 }
 
 // Export for debugging

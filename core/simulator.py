@@ -39,8 +39,8 @@ class Simulator:
         Returns:
             Dictionary containing results and metrics
         """
-        # Reset everything
-        self.environment.reset(self.seed)
+        # Reset algorithm states only; do not reseed RNGs
+        self.environment.reset()
         for alg in self.algorithms:
             alg.reset()
         self.metrics.reset()
@@ -113,10 +113,10 @@ class Simulator:
         }
     
     def reset(self, seed: int = None):
-        """Reset the simulator."""
+        """Reset the simulator (no reseeding)."""
         if seed is not None:
             self.seed = seed
-        self.environment.reset(self.seed)
+        self.environment.reset()
         for alg in self.algorithms:
             alg.reset()
         self.metrics.reset()

@@ -6,16 +6,16 @@ import math
 class UCB1(BanditAlgorithm):
     """Upper Confidence Bound (UCB1) algorithm."""
     
-    def __init__(self, num_arms: int, seed: int = None):
+    def __init__(self, num_arms: int, rng: np.random.Generator = None):
         """
         Initialize the UCB1 algorithm.
         
         Args:
             num_arms: Number of arms in the bandit problem
-            seed: Random seed for tie-breaking (optional)
+            rng: Shared numpy RNG for tie-breaking
         """
         super().__init__(num_arms)
-        self.rng = np.random.RandomState(seed)
+        self.rng = rng or np.random.default_rng()
     
     def select_arm(self) -> int:
         """
@@ -43,7 +43,7 @@ class UCB1(BanditAlgorithm):
         best_arms = [i for i in range(self.num_arms) if ucb_values[i] == max_ucb]
         
         # If tie, select randomly
-        return self.rng.choice(best_arms)
+        return int(self.rng.choice(best_arms))
     
     def get_name(self) -> str:
         """Get the name of the algorithm."""

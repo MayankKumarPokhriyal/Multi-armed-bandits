@@ -1,12 +1,11 @@
 from .base import BanditAlgorithm
 import numpy as np
-from scipy.stats import beta
 
 
 class ThompsonSampling(BanditAlgorithm):
     """Thompson Sampling algorithm using Beta priors for Bernoulli rewards."""
     
-    def __init__(self, num_arms: int, alpha: float = 1.0, beta_param: float = 1.0, seed: int = None):
+    def __init__(self, num_arms: int, alpha: float = 1.0, beta_param: float = 1.0, rng: np.random.Generator = None):
         """
         Initialize the Thompson Sampling algorithm.
         
@@ -14,14 +13,14 @@ class ThompsonSampling(BanditAlgorithm):
             num_arms: Number of arms in the bandit problem
             alpha: Alpha parameter for Beta prior (default: 1.0, uniform prior)
             beta_param: Beta parameter for Beta prior (default: 1.0, uniform prior)
-            seed: Random seed for reproducibility (optional)
+            rng: Shared numpy RNG for reproducibility
         """
         super().__init__(num_arms)
         self.alpha = alpha
         self.beta_param = beta_param
         self.successes = [0] * num_arms  # Number of successes (rewards = 1)
         self.failures = [0] * num_arms  # Number of failures (rewards = 0)
-        self.rng = np.random.RandomState(seed)
+        self.rng = rng or np.random.default_rng()
     
     def select_arm(self) -> int:
         """
@@ -35,7 +34,7 @@ class ThompsonSampling(BanditAlgorithm):
             # Beta distribution parameters: alpha + successes, beta + failures
             a = self.alpha + self.successes[i]
             b = self.beta_param + self.failures[i]
-            sample = beta.rvs(a, b, random_state=self.rng)
+            sample = self.rng.beta(a, b)
             samples.append(sample)
         
         # Select arm with highest sample
@@ -43,7 +42,7 @@ class ThompsonSampling(BanditAlgorithm):
         best_arms = [i for i in range(self.num_arms) if samples[i] == max_sample]
         
         # If tie, select randomly
-        return self.rng.choice(best_arms)
+        return int(self.rng.choice(best_arms))
     
     def update(self, arm: int, reward: float):
         """

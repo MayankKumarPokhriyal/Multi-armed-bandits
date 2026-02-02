@@ -4,17 +4,17 @@ import numpy as np
 class BanditEnvironment:
     """Multi-armed bandit environment with Bernoulli rewards."""
     
-    def __init__(self, num_arms: int, reward_probs: list = None, seed: int = None):
+    def __init__(self, num_arms: int, reward_probs: list = None, rng: np.random.Generator = None):
         """
         Initialize the bandit environment.
         
         Args:
             num_arms: Number of arms in the bandit
             reward_probs: List of reward probabilities for each arm (default: random)
-            seed: Random seed for reproducibility (optional)
+            rng: Shared numpy RNG for reproducibility
         """
         self.num_arms = num_arms
-        self.rng = np.random.RandomState(seed)
+        self.rng = rng or np.random.default_rng()
         
         if reward_probs is None:
             # Generate random probabilities if not provided
@@ -58,12 +58,8 @@ class BanditEnvironment:
         """Get the reward probabilities for all arms."""
         return self.reward_probs.copy()
     
-    def reset(self, seed: int = None):
+    def reset(self):
         """
-        Reset the environment with a new random seed.
-        
-        Args:
-            seed: New random seed (optional)
+        Reset the environment state (no reseeding).
         """
-        if seed is not None:
-            self.rng = np.random.RandomState(seed)
+        return

@@ -54,6 +54,7 @@ body::before {
     position: relative;
     z-index: 1;
     max-width: 1600px;
+    width: 100%;
     margin: 0 auto;
     padding: 20px;
 }
@@ -424,6 +425,8 @@ body::before {
     border-radius: 8px;
     border: 1px solid var(--border-color);
     padding: 16px;
+    overflow: hidden;
+    max-width: 100%;
 }
 
 .plot-container-small {
@@ -433,6 +436,18 @@ body::before {
     border-radius: 8px;
     border: 1px solid var(--border-color);
     padding: 16px;
+    overflow: hidden;
+    max-width: 100%;
+}
+
+/* Keep Plotly charts inside their containers */
+.plot-container .plotly,
+.plot-container-small .plotly,
+.plot-container .main-svg,
+.plot-container-small .main-svg {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
 }
 
 /* Stats Grid */
@@ -457,6 +472,8 @@ body::before {
     border-radius: 8px;
     border: 1px solid var(--border-color);
     transition: all 0.3s ease;
+    gap: 16px;
+    flex-wrap: nowrap;
 }
 
 .agent-best-arm:hover {
@@ -468,6 +485,7 @@ body::before {
     font-weight: 600;
     color: var(--text-primary);
     font-size: 1.1em;
+    min-width: 140px;
 }
 
 .agent-arm {
@@ -475,7 +493,7 @@ body::before {
     font-weight: 700;
     color: var(--accent-primary);
     text-shadow: 0 0 15px var(--glow-primary);
-    min-width: 60px;
+    min-width: 90px;
     text-align: center;
     padding: 8px 16px;
     background: var(--bg-card);
@@ -486,6 +504,14 @@ body::before {
 .agent-arm.unknown {
     color: var(--text-muted);
     border-color: var(--border-color);
+}
+
+.agent-score {
+    font-weight: 700;
+    color: var(--accent-tertiary);
+    text-shadow: 0 0 10px var(--glow-tertiary);
+    min-width: 80px;
+    text-align: center;
 }
 
 /* Main Content Layout */

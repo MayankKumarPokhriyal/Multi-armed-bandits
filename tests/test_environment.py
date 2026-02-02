@@ -13,7 +13,8 @@ class TestBanditEnvironment:
         assert env.reward_probs == probs
     
     def test_initialization_random(self):
-        env = BanditEnvironment(5, seed=42)
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(5, rng=rng)
         assert env.num_arms == 5
         assert len(env.reward_probs) == 5
         assert all(0 <= p <= 1 for p in env.reward_probs)
@@ -29,7 +30,8 @@ class TestBanditEnvironment:
             BanditEnvironment(2, reward_probs=[-0.1, 0.5])
     
     def test_pull_arm(self):
-        env = BanditEnvironment(3, reward_probs=[0.0, 0.5, 1.0], seed=42)
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(3, reward_probs=[0.0, 0.5, 1.0], rng=rng)
         
         # Arm 0 should always return 0
         assert env.pull_arm(0) == 0
@@ -64,11 +66,8 @@ class TestBanditEnvironment:
         assert env.reward_probs[0] == 0.1
     
     def test_reset(self):
-        env = BanditEnvironment(3, seed=42)
-        # Pull arm to change RNG state
+        rng = np.random.default_rng(42)
+        env = BanditEnvironment(3, rng=rng)
         env.pull_arm(0)
-        original_seed = 42
-        env.reset(seed=100)
-        # Verify reset worked by checking that pulling gives different results
-        # (This is a simple check - in practice, reset should work)
+        env.reset()
         assert env.rng is not None

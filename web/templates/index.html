@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Armed Bandits Lab</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="game-header">
+            <div class="header-content">
+                <h1 class="title">MULTI-ARMED BANDITS LAB</h1>
+                <p class="subtitle">Strategic Decision-Making Simulator</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Control Panel -->
+            <section class="control-panel card">
+                <h2 class="card-title">⚙️ Configuration</h2>
+                <div class="controls-grid">
+                    <div class="control-item">
+                        <label for="num-arms">Arms</label>
+                        <input type="number" id="num-arms" min="2" max="10" value="5" class="input-field">
+                    </div>
+                    <div class="control-item">
+                        <label for="epsilon">Epsilon (ε)</label>
+                        <input type="number" id="epsilon" min="0" max="1" step="0.1" value="0.1" class="input-field">
+                    </div>
+                    <div class="control-item">
+                        <label for="num-rounds">Rounds</label>
+                        <input type="number" id="num-rounds" min="10" max="1000" value="100" class="input-field">
+                    </div>
+                    <div class="control-item">
+                        <label for="seed">Seed (optional)</label>
+                        <input type="number" id="seed" placeholder="Random" class="input-field">
+                    </div>
+                </div>
+                <div class="button-group">
+                    <button id="btn-reset" class="btn btn-primary">🔄 New Game</button>
+                    <button id="btn-simulate" class="btn btn-secondary">▶️ Auto-Play</button>
+                    <button id="btn-auto-step" class="btn btn-tertiary">⏩ Step</button>
+                </div>
+            </section>
+
+            <!-- Game Arena -->
+            <section class="game-arena card">
+                <h2 class="card-title">🎮 Game Arena</h2>
+                <div class="arena-content">
+                    <div class="round-display">
+                        <div class="round-counter">
+                            <span class="round-label">Round</span>
+                            <span id="round-number" class="round-number">0</span>
+                        </div>
+                        <div class="user-stats">
+                            <div class="stat-item">
+                                <span class="stat-label">Last Reward</span>
+                                <span id="last-reward" class="stat-value">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Total Reward</span>
+                                <span id="total-reward" class="stat-value">0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="arm-buttons" class="arm-buttons">
+                        <!-- Arm buttons will be generated here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Unified Visualization -->
+            <section class="visualization-panel card">
+                <div class="viz-header">
+                    <h2 class="card-title">📊 Performance Metrics</h2>
+                    <div class="viz-toggle">
+                        <button class="toggle-btn active" data-mode="reward">Reward</button>
+                        <button class="toggle-btn" data-mode="regret">Regret</button>
+                    </div>
+                </div>
+                <div id="unified-plot" class="plot-container"></div>
+            </section>
+
+            <!-- Stats Panels -->
+            <div class="stats-grid">
+                <!-- Arm Selection Frequencies -->
+                <section class="stats-panel card">
+                    <h2 class="card-title">🎯 Arm Selection Frequencies</h2>
+                    <div id="arm-freq-plot" class="plot-container-small"></div>
+                </section>
+
+                <!-- Best Arm Estimates -->
+                <section class="stats-panel card">
+                    <h2 class="card-title">🏆 Best Arm Estimates</h2>
+                    <div id="best-arm-panel" class="best-arm-container">
+                        <!-- Best arm estimates will be displayed here -->
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
